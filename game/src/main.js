@@ -219,6 +219,9 @@ if (shotName) {
   }
   draw();
   window.__shotReady = true;
+  // A DOM attribute as well: some browser automation reads the page
+  // through a wrapper that hides window expandos but not attributes.
+  document.documentElement.dataset.shotReady = 'true';
 } else {
   let lastTimestamp = performance.now();
   let accumulator = 0;

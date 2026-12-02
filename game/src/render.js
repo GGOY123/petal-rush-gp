@@ -29,9 +29,9 @@ export function menuLayout() {
 
 export function resultsLayout() {
   return {
-    panel: { x: VIEW.width / 2 - 290, y: 118, w: 580, h: 470 },
-    again: { x: VIEW.width / 2 - 252, y: 508, w: 240, h: 50 },
-    menu: { x: VIEW.width / 2 + 12, y: 508, w: 240, h: 50 },
+    panel: { x: VIEW.width / 2 - 290, y: 112, w: 580, h: 484 },
+    again: { x: VIEW.width / 2 - 252, y: 520, w: 240, h: 50 },
+    menu: { x: VIEW.width / 2 + 12, y: 520, w: 240, h: 50 },
   };
 }
 
