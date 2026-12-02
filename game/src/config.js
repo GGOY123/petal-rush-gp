@@ -72,12 +72,15 @@ export const CAR_MODELS = [
 
 /** Rival drivers: name, car model index, paint, and driving character. */
 export const RIVAL_DRIVERS = [
-  { name: 'Mara', model: 1, bodyColour: '#e5534b', accentColour: '#5e1712', skill: 0.99, aggression: 0.8 },
-  { name: 'Juno', model: 0, bodyColour: '#4f8ff7', accentColour: '#173a6e', skill: 0.97, aggression: 0.5 },
-  { name: 'Kaito', model: 2, bodyColour: '#9b7ff2', accentColour: '#3d2a75', skill: 0.98, aggression: 0.65 },
-  { name: 'Petra', model: 1, bodyColour: '#f2994a', accentColour: '#6e3a10', skill: 0.96, aggression: 0.45 },
-  { name: 'Rocco', model: 0, bodyColour: '#e8eef7', accentColour: '#5a6b80', skill: 0.95, aggression: 0.9 },
+  { name: 'Mara', model: 1, number: 4, bodyColour: '#e5534b', accentColour: '#5e1712', skill: 0.99, aggression: 0.8 },
+  { name: 'Juno', model: 0, number: 9, bodyColour: '#4f8ff7', accentColour: '#173a6e', skill: 0.97, aggression: 0.5 },
+  { name: 'Kaito', model: 2, number: 12, bodyColour: '#9b7ff2', accentColour: '#3d2a75', skill: 0.98, aggression: 0.65 },
+  { name: 'Petra', model: 1, number: 21, bodyColour: '#f2994a', accentColour: '#6e3a10', skill: 0.96, aggression: 0.45 },
+  { name: 'Rocco', model: 0, number: 33, bodyColour: '#e8eef7', accentColour: '#5a6b80', skill: 0.95, aggression: 0.9 },
 ];
+
+/** The player's racing number, painted on the roof. */
+export const PLAYER_NUMBER = 30;
 
 export const PHYSICS = {
   brakeDeceleration: 520,
@@ -94,6 +97,14 @@ export const PHYSICS = {
   /** Rubber-banding: AI pace scales by gap to the player, kept subtle. */
   rubberBandPerMetre: 0.00045,
   rubberBandMax: 0.045,
+  /** Slipstream: tuck in behind a rival to gain top speed, then slingshot past. */
+  slipstreamGap: 135,
+  slipstreamLateral: 22,
+  slipstreamBoost: 0.055,
+  slipstreamRamp: 1.6,
+  /** Rival mistakes: rare wide runs that open a door for the car behind. */
+  mistakeRate: 0.085,
+  mistakeSeconds: 1.5,
 };
 
 export const PALETTE = {

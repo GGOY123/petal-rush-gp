@@ -77,15 +77,32 @@ export function driveAiCar(car, track, cars, playerCar, dt) {
   }
 
   const gapMetres = playerCar ? (playerCar.totalProgress - car.totalProgress) / RACE.pixelsPerMetre : 0;
-  const paceFactor = car.isPlayer
+  let paceFactor = car.isPlayer
     ? 1
     : 1 + clamp(gapMetres * PHYSICS.rubberBandPerMetre, -PHYSICS.rubberBandMax, PHYSICS.rubberBandMax);
+
+  // Mistakes: a rival occasionally brakes late and runs wide, opening the
+  // door for whoever is behind. Seeded per car so staged scenes repeat.
+  let mistakeOffset = 0;
+  if (car.rng) {
+    if (car.mistakeTimer > 0) {
+      car.mistakeTimer -= dt;
+      mistakeOffset = car.mistakeOffset;
+      paceFactor *= 1.05;
+    } else if (speed > 210 && car.rng() < PHYSICS.mistakeRate * (1.15 - car.skill) * dt) {
+      const bend = sampleAtDistance(track, car.trackDistance + 130);
+      car.mistakeOffset = bend.kappa >= 0 ? 24 : -24;
+      car.mistakeTimer = PHYSICS.mistakeSeconds * (0.7 + car.rng() * 0.6);
+      mistakeOffset = car.mistakeOffset;
+      paceFactor *= 1.05;
+    }
+  }
 
   const lookahead = car.onRoad ? 95 + speed * 0.52 : 70;
   const targetDistance = car.trackDistance + lookahead;
   const targetPoint = sampleAtDistance(track, targetDistance);
   const lineOffset = racingLineOffset(track, targetDistance - lookahead * 0.35);
-  const wantedLateral = clamp(lineOffset + car.laneOffset + overtakeOffset(car, cars), -42, 42);
+  const wantedLateral = clamp(lineOffset + car.laneOffset + overtakeOffset(car, cars) + mistakeOffset, -46, 46);
   const aimX = targetPoint.x + -targetPoint.ty * wantedLateral;
   const aimY = targetPoint.y + targetPoint.tx * wantedLateral;
 

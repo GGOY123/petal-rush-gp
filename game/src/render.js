@@ -349,6 +349,18 @@ function drawCarShape(ctx, car, scale = 1) {
   ctx.fill();
   ctx.fillStyle = 'rgba(255,255,255,0.28)';
   ctx.fillRect(length * 0.05, -width * 0.24, length * 0.08, width * 0.48);
+  // Racing number on the roof: every car reads as its own entry.
+  if (car.number) {
+    ctx.fillStyle = '#f5f5f5';
+    ctx.beginPath();
+    ctx.arc(-length * 0.02, 0, width * 0.30, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#171a20';
+    ctx.font = `900 ${Math.round(10 * scale)}px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(car.number), -length * 0.02, 0.5 * scale);
+  }
   // Rear wing or scoop by silhouette.
   ctx.fillStyle = car.accentColour;
   if (car.model.silhouette === 'widebody') {
@@ -512,6 +524,25 @@ export function createRenderer(canvas) {
     ctx.drawImage(skidCanvas, 0, 0);
     drawParticles('dust');
     drawParticles('smoke');
+    // Slipstream streaks: air lines streaming off a tucked-in car.
+    ctx.lineCap = 'round';
+    for (const car of race.cars) {
+      if (car.slipstream < 0.35) continue;
+      const speed = Math.hypot(car.vx, car.vy);
+      if (speed < 60) continue;
+      const ux = car.vx / speed;
+      const uy = car.vy / speed;
+      ctx.strokeStyle = `rgba(255,255,255,${0.34 * car.slipstream})`;
+      ctx.lineWidth = 2.2;
+      for (const side of [-9, 0, 9]) {
+        const bx = car.x - ux * 20 - uy * side;
+        const by = car.y - uy * 20 + ux * side;
+        ctx.beginPath();
+        ctx.moveTo(bx, by);
+        ctx.lineTo(bx - ux * 34, by - uy * 34);
+        ctx.stroke();
+      }
+    }
     for (const car of race.cars) {
       ctx.save();
       ctx.translate(car.x, car.y);
@@ -706,6 +737,9 @@ export function createRenderer(canvas) {
     if (player.driftAmount > 0.12) {
       ctx.fillStyle = PALETTE.accent;
       ctx.fillText('DRIFT', VIEW.width - 28, VIEW.height - 70);
+    } else if (player.slipstream > 0.35) {
+      ctx.fillStyle = '#7fd4ff';
+      ctx.fillText('SLIPSTREAM', VIEW.width - 28, VIEW.height - 70);
     } else if (player.offRoad) {
       ctx.fillStyle = '#f2994a';
       ctx.fillText('OFF TRACK', VIEW.width - 28, VIEW.height - 70);

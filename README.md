@@ -20,6 +20,9 @@ game is plain static files: open `game/index.html` in a desktop browser
   and accelerate, hold the right button to brake. Menus are clickable.
 - Watch the lap counter, your position, and the speed readout. Grass is
   slow, tire stacks bite, and the five rival drivers stay close.
+- Tuck in behind a rival to build a slipstream, then slingshot past.
+  Rivals brake early for the hairpin, fight for the racing line, and now
+  and then run wide and open the door. Every car carries its own number.
 
 ## Layout
 

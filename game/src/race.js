@@ -2,7 +2,7 @@
 // finish. Physics lives in cars.js and rival thinking in ai.js; this file
 // only decides what stage the race is in and who is winning.
 
-import { CAR_MODELS, RACE, RIVAL_DRIVERS } from './config.js';
+import { CAR_MODELS, PHYSICS, PLAYER_NUMBER, RACE, RIVAL_DRIVERS } from './config.js';
 import { driveAiCar } from './ai.js';
 import { collideCars, createCar, placeCarAtDistance, stepCar } from './cars.js';
 import { seededRandom } from './track.js';
@@ -40,8 +40,10 @@ export function createRace(track, playerModelIndex, seed = 7) {
     accentColour: playerModel.accentColour,
     skill: 1.02,
     aggression: 0.7,
+    number: PLAYER_NUMBER,
   });
-  const rivals = RIVAL_DRIVERS.map((driver) => {
+  player.rng = seededRandom(seed * 31 + 3);
+  const rivals = RIVAL_DRIVERS.map((driver, index) => {
     const car = createCar({
       name: driver.name,
       isPlayer: false,
@@ -50,8 +52,10 @@ export function createRace(track, playerModelIndex, seed = 7) {
       accentColour: driver.accentColour,
       skill: driver.skill,
       aggression: driver.aggression,
+      number: driver.number,
     });
     car.laneOffset = Math.round((random() * 2 - 1) * 13);
+    car.rng = seededRandom(seed * 31 + index * 7 + 11);
     return car;
   });
   const cars = [player, ...rivals];
@@ -120,6 +124,30 @@ function updateProgress(race, car) {
       race.playerFinishTime = race.raceTime;
       race.events.push('finish');
     }
+  }
+}
+
+/**
+ * Slipstream: a car tucked close behind another on the same line gains top
+ * speed until it pulls out. Strength ramps so the boost feels earned.
+ */
+function updateSlipstream(race, dt) {
+  for (const car of race.cars) {
+    let tucked = false;
+    if (car.onRoad && !car.finished && car.forwardSpeed > 220) {
+      for (const other of race.cars) {
+        if (other === car || other.finished) continue;
+        const gap = other.totalProgress - car.totalProgress;
+        if (gap > 12 && gap < PHYSICS.slipstreamGap
+          && Math.abs(other.lateral - car.lateral) < PHYSICS.slipstreamLateral) {
+          tucked = true;
+          break;
+        }
+      }
+    }
+    const target = tucked ? 1 : 0;
+    const step = PHYSICS.slipstreamRamp * dt;
+    car.slipstream += Math.max(-step, Math.min(step, target - car.slipstream));
   }
 }
 
@@ -194,6 +222,7 @@ export function stepRace(race, dt, playerInput) {
 
   race.raceTime += dt;
   for (const car of race.cars) car.raceTime = race.raceTime;
+  updateSlipstream(race, dt);
 
   for (const car of race.cars) {
     if (car.isPlayer && !race.autopilotPlayer) {

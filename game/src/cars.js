@@ -6,7 +6,7 @@
 import { CAR_BODY, PHYSICS, WORLD } from './config.js';
 import { locateCar, sampleAtDistance } from './track.js';
 
-export function createCar({ name, isPlayer, model, bodyColour, accentColour, skill = 1, aggression = 0.5 }) {
+export function createCar({ name, isPlayer, model, bodyColour, accentColour, skill = 1, aggression = 0.5, number = 0 }) {
   return {
     name,
     isPlayer,
@@ -15,6 +15,14 @@ export function createCar({ name, isPlayer, model, bodyColour, accentColour, ski
     accentColour,
     skill,
     aggression,
+    number,
+    /** 0..1 slipstream strength, set by race control each step. */
+    slipstream: 0,
+    /** Seconds left of a rival's wide-run mistake; AI only. */
+    mistakeTimer: 0,
+    mistakeOffset: 0,
+    /** Per-car seeded random source so staged scenes stay deterministic. */
+    rng: null,
     x: 0,
     y: 0,
     angle: 0,
@@ -99,10 +107,12 @@ export function stepCar(car, dt, track) {
   const turnBoost = input.handbrake && Math.abs(forwardSpeed) > 120 ? PHYSICS.handbrakeTurnBoost : 1;
   const turnRate = car.steer * model.steerRate * speedFactor * topSpeedFade * turnBoost;
 
-  // Engine, brake and drag act on forward speed only.
+  // Engine, brake and drag act on forward speed only. A slipstream raises
+  // the effective top speed, which is what makes a slingshot pass work.
+  const effectiveTopSpeed = model.topSpeed * (1 + PHYSICS.slipstreamBoost * car.slipstream);
   car.braking = input.brake > 0.05 && forwardSpeed > 4;
   if (input.throttle > 0) {
-    const headroom = Math.max(0, 1 - forwardSpeed / model.topSpeed);
+    const headroom = Math.max(0, 1 - forwardSpeed / effectiveTopSpeed);
     forwardSpeed += model.acceleration * input.throttle * (0.35 + 0.65 * headroom) * dt;
   }
   if (input.brake > 0) {
@@ -115,7 +125,7 @@ export function stepCar(car, dt, track) {
   const drag = PHYSICS.rollingDrag + (car.onRoad ? 0 : PHYSICS.grassDrag);
   forwardSpeed -= forwardSpeed * drag * dt;
   if (input.handbrake) forwardSpeed -= forwardSpeed * 0.55 * dt;
-  forwardSpeed = Math.max(-PHYSICS.reverseTopSpeed, Math.min(model.topSpeed * 1.04, forwardSpeed));
+  forwardSpeed = Math.max(-PHYSICS.reverseTopSpeed, Math.min(effectiveTopSpeed * 1.04, forwardSpeed));
 
   // Grip: the surface and handbrake decide how fast sideways motion dies.
   // A sliding tire also scrubs forward speed, so a long drift costs pace.
