@@ -1,4 +1,4 @@
-// Staged screenshots behind ?shot=cover|drift|battle|finish. Each scene
+// Staged screenshots behind ?shot=cover|drift|battle|night|finish. Each scene
 // plays the real race forward with the AI driver steering the player's car,
 // so every frame is a moment a short race genuinely reaches. A first pass
 // finds the best step for the scene; a second identical pass stops there,
@@ -97,7 +97,9 @@ export function stageShot(name, track, onStep) {
     const step = findBestStep(track, (race) => driftScore(race, hairpin));
     return { race: runToStep(track, step, onStep), cameraMode: 'follow', showResults: false };
   }
-  if (name === 'battle') {
+  if (name === 'battle' || name === 'night') {
+    // The night frame reuses the battle moment: a close pack throws the
+    // most headlight cones into one picture.
     const step = findBestStep(track, battleScore);
     return { race: runToStep(track, step, onStep), cameraMode: 'follow', showResults: false };
   }

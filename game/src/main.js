@@ -25,9 +25,10 @@ window.addEventListener('resize', fitCanvasToWindow);
 fitCanvasToWindow();
 
 let selectedTrack = 0;
+let nightMode = false;
 let track = createTrack(selectedTrack);
 const renderer = createRenderer(canvas);
-renderer.prepareTrack(track);
+renderer.prepareTrack(track, nightMode);
 const input = createInput(canvas);
 const audio = createAudio();
 
@@ -65,7 +66,7 @@ function announce(text) {
 function startRace() {
   const seed = (Date.now() % 90000) + 1;
   race = createRace(track, selectedModel, seed);
-  renderer.prepareTrack(track);
+  renderer.prepareTrack(track, nightMode);
   screen = 'race';
   paused = false;
   resultsTimer = 0;
@@ -77,7 +78,7 @@ function startRace() {
 function goToMenu() {
   screen = 'menu';
   menuRace = createRace(track, selectedModel, 7);
-  renderer.prepareTrack(track);
+  renderer.prepareTrack(track, nightMode);
   audio.setEngine(0, 0, 0, false);
   announce('Petal Rush GP menu. Choose a car and start the race.');
 }
@@ -94,10 +95,18 @@ function selectTrack(index) {
   selectedTrack = index;
   track = createTrack(selectedTrack);
   menuRace = createRace(track, selectedModel, 7);
-  renderer.prepareTrack(track);
+  renderer.prepareTrack(track, nightMode);
   bestLap = loadBestLap(track.id);
   audio.click();
   announce(`${track.name} selected.`);
+}
+
+function selectMode(night) {
+  if (night === nightMode) return;
+  nightMode = night;
+  renderer.prepareTrack(track, nightMode);
+  audio.click();
+  announce(nightMode ? 'Night GP. Headlights on.' : 'Day GP.');
 }
 
 function pointInRect(point, rect) {
@@ -113,6 +122,9 @@ function handleClicks() {
       const layout = menuLayout();
       layout.tracks.forEach((rect, index) => {
         if (pointInRect(click, rect)) selectTrack(index);
+      });
+      layout.modes.forEach((rect, index) => {
+        if (pointInRect(click, rect)) selectMode(index === 1);
       });
       layout.cards.forEach((rect, index) => {
         if (pointInRect(click, rect)) selectModel(index);
@@ -137,6 +149,7 @@ function handleKeys() {
     if (input.wasPressed('Digit3')) selectModel(2);
     if (input.wasPressed('ArrowLeft')) selectTrack(0);
     if (input.wasPressed('ArrowRight')) selectTrack(1);
+    if (input.wasPressed('KeyN')) selectMode(!nightMode);
     if (input.wasPressed('Enter') || input.wasPressed('Space')) {
       audio.resume();
       startRace();
@@ -208,6 +221,7 @@ function draw() {
       race: menuRace,
       selectedModel,
       selectedTrack,
+      night: nightMode,
       pointer: input.pointer,
       bestLap,
     });
@@ -219,9 +233,10 @@ function draw() {
 // Staged screenshot mode: build one real race moment and hold it still.
 const shotName = new URLSearchParams(window.location.search).get('shot');
 if (shotName) {
-  // The battle frame runs on Ember Loop so both circuits appear in shots.
-  const shotTrack = shotName === 'battle' ? createTrack(1) : track;
-  renderer.prepareTrack(shotTrack);
+  // The battle and night frames run on Ember Loop so both circuits
+  // appear in shots; the night frame adds headlights after dark.
+  const shotTrack = shotName === 'battle' || shotName === 'night' ? createTrack(1) : track;
+  renderer.prepareTrack(shotTrack, shotName === 'night');
   let effectSteps = 0;
   const staged = stageShot(shotName, shotTrack, (stagedRace, dt) => {
     // Effects at half rate: skid marks stay continuous, staging stays fast.

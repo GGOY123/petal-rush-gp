@@ -133,3 +133,32 @@ export const PALETTE = {
 };
 
 export const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+
+/**
+ * Night GP: the same circuits after dark. Only the rendering changes —
+ * physics, AI and lap records are shared with the day race.
+ */
+export const NIGHT = {
+  grassLight: '#16281f',
+  grassDark: '#122118',
+  grassEdge: '#0b1712',
+  asphalt: '#22262e',
+  roadLine: '#ffe9a8',
+  rumbleRed: '#8e2f2f',
+  rumbleWhite: '#cfd6df',
+  startLight: '#e8ecf2',
+  startDark: '#10131a',
+  treeDark: '#0e2417',
+  treeLight: '#14301f',
+  trunk: '#2c2018',
+  lake: '#17394f',
+  sand: '#4d4632',
+  gantryBeam: '#39415a',
+  gantryLight: '#ffd94d',
+  floodlight: 'rgba(255, 236, 170, 0.20)',
+  headlightLength: 210,
+  headlightSpread: 0.30,
+  headlightCore: 'rgba(255, 244, 196, 0.34)',
+  headlightEdge: 'rgba(255, 244, 196, 0)',
+  taillight: '#ff5147',
+};

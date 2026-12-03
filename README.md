@@ -17,6 +17,9 @@ network requests.
 - Pick a circuit and one of three cars: the balanced Sparrow, the fast
   and loose Comet, or the grippy Badger. Each circuit crowns a different
   winner, and your best lap is kept per circuit.
+- Press N (or pick NIGHT GP) for the Night GP: the same race after dark,
+  headlight cones on every car, lit edge strips, a floodlit grandstand,
+  and a glowing gantry. Physics and records carry over unchanged.
 - Drive with WASD or the arrow keys. Space is the handbrake: flick it into
   the hairpin to drift. R puts you back on the road, P pauses, M mutes.
 - The mouse works too: hold the left button to steer toward the pointer

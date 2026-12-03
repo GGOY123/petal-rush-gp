@@ -4,7 +4,7 @@
 // the layout functions below, so clicks always land where buttons are drawn.
 
 import {
-  CAR_BODY, CAR_MODELS, FONT, KMH_PER_PIXEL_SECOND, PALETTE, RACE,
+  CAR_BODY, CAR_MODELS, FONT, KMH_PER_PIXEL_SECOND, NIGHT, PALETTE, RACE,
   ROAD_HALF_WIDTH, VIEW, WORLD,
 } from './config.js';
 import { formatRaceTime, getResults } from './race.js';
@@ -22,9 +22,15 @@ export function menuLayout() {
   return {
     tracks: [0, 1].map((index) => ({
       x: trackStartX + index * (trackWidth + trackGap),
-      y: 352,
+      y: 298,
       w: trackWidth,
       h: 44,
+    })),
+    modes: [0, 1].map((index) => ({
+      x: trackStartX + index * (trackWidth + trackGap),
+      y: 350,
+      w: trackWidth,
+      h: 40,
     })),
     cards: [0, 1, 2].map((index) => ({
       x: startX + index * (cardWidth + gap),
@@ -62,37 +68,38 @@ function edgePoint(sample, lateral) {
   };
 }
 
-function buildStaticTrack(track) {
+function buildStaticTrack(track, night = false) {
   const canvas = document.createElement('canvas');
   canvas.width = WORLD.width;
   canvas.height = WORLD.height;
   const ctx = canvas.getContext('2d');
   const samples = track.samples;
+  const P = night ? NIGHT : PALETTE;
 
   // Grass with mow stripes and speckle.
-  ctx.fillStyle = PALETTE.grassDark;
+  ctx.fillStyle = P.grassDark;
   ctx.fillRect(0, 0, WORLD.width, WORLD.height);
-  ctx.fillStyle = PALETTE.grassLight;
+  ctx.fillStyle = P.grassLight;
   for (let x = 0; x < WORLD.width; x += 130) {
     if ((x / 130) % 2 === 0) ctx.fillRect(x, 0, 130, WORLD.height);
   }
   const speckle = seededRandom(9917);
-  ctx.fillStyle = 'rgba(255,255,255,0.05)';
+  ctx.fillStyle = night ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.05)';
   for (let index = 0; index < 2600; index += 1) {
     ctx.fillRect(speckle() * WORLD.width, speckle() * WORLD.height, 3, 3);
   }
 
-  // Infield lake with a sand rim.
+  // Infield lake with a sand rim; moonlight glints on it after dark.
   const lake = track.decorations.lake;
-  ctx.fillStyle = PALETTE.sand;
+  ctx.fillStyle = P.sand;
   ctx.beginPath();
   ctx.ellipse(lake.x, lake.y, lake.radiusX + 16, lake.radiusY + 14, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = PALETTE.lake;
+  ctx.fillStyle = P.lake;
   ctx.beginPath();
   ctx.ellipse(lake.x, lake.y, lake.radiusX, lake.radiusY, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.18)';
+  ctx.fillStyle = night ? 'rgba(190,215,255,0.30)' : 'rgba(255,255,255,0.18)';
   ctx.beginPath();
   ctx.ellipse(lake.x - 50, lake.y - 26, 90, 26, -0.3, 0, Math.PI * 2);
   ctx.fill();
@@ -109,7 +116,7 @@ function buildStaticTrack(track) {
     ctx.lineTo(point.x, point.y);
   }
   ctx.closePath();
-  ctx.fillStyle = PALETTE.asphalt;
+  ctx.fillStyle = P.asphalt;
   ctx.fill();
 
   // Worn racing line down the middle of the road.
@@ -130,7 +137,7 @@ function buildStaticTrack(track) {
   samples.forEach((sample, index) => {
     if (Math.abs(sample.kappa) < 0.0042 || index % 3 !== 0) return;
     const next = samples[(index + 3) % samples.length];
-    ctx.fillStyle = (index / 3) % 2 === 0 ? PALETTE.rumbleRed : PALETTE.rumbleWhite;
+    ctx.fillStyle = (index / 3) % 2 === 0 ? P.rumbleRed : P.rumbleWhite;
     for (const side of [-1, 1]) {
       const a = edgePoint(sample, side * (ROAD_HALF_WIDTH + 1));
       const b = edgePoint(next, side * (ROAD_HALF_WIDTH + 1));
@@ -146,7 +153,7 @@ function buildStaticTrack(track) {
     }
   });
 
-  // White edge lines.
+  // Edge lines; after dark they are lit strips guiding the eye round.
   for (const side of [-1, 1]) {
     ctx.beginPath();
     samples.forEach((sample, index) => {
@@ -155,23 +162,29 @@ function buildStaticTrack(track) {
       else ctx.lineTo(point.x, point.y);
     });
     ctx.closePath();
-    ctx.strokeStyle = PALETTE.roadLine;
+    ctx.strokeStyle = P.roadLine;
     ctx.lineWidth = 4;
+    if (night) {
+      ctx.shadowColor = NIGHT.roadLine;
+      ctx.shadowBlur = 9;
+    }
     ctx.stroke();
+    ctx.shadowBlur = 0;
   }
 
-  drawStartLine(ctx, track);
+  drawStartLine(ctx, track, night);
   drawGridSlots(ctx, track);
-  drawGrandstand(ctx, track);
-  drawTrees(ctx, track);
-  drawBarriers(ctx, track);
-  drawCones(ctx, track);
+  drawGrandstand(ctx, track, night);
+  drawTrees(ctx, track, P);
+  drawBarriers(ctx, track, P);
+  drawCones(ctx, track, P);
   return canvas;
 }
 
-function drawStartLine(ctx, track) {
+function drawStartLine(ctx, track, night = false) {
   const atLine = sampleAtDistance(track, 0);
   const angle = Math.atan2(atLine.ty, atLine.tx);
+  const P = night ? NIGHT : PALETTE;
   ctx.save();
   ctx.translate(atLine.x, atLine.y);
   ctx.rotate(angle);
@@ -180,14 +193,29 @@ function drawStartLine(ctx, track) {
   const cell = (ROAD_HALF_WIDTH * 2) / columns;
   for (let row = 0; row < rows; row += 1) {
     for (let column = 0; column < columns; column += 1) {
-      ctx.fillStyle = (row + column) % 2 === 0 ? PALETTE.startLight : PALETTE.startDark;
+      ctx.fillStyle = (row + column) % 2 === 0 ? P.startLight : P.startDark;
       ctx.fillRect(-cell, -ROAD_HALF_WIDTH + column * cell, cell, cell);
       ctx.fillRect(0, -ROAD_HALF_WIDTH + column * cell, cell, cell);
     }
   }
-  // Gantry beam over the line with the circuit name.
-  ctx.fillStyle = '#232833';
+  // Gantry beam over the line with the circuit name; lit lamps at night.
+  ctx.fillStyle = night ? NIGHT.gantryBeam : '#232833';
   ctx.fillRect(-7, -ROAD_HALF_WIDTH - 26, 14, ROAD_HALF_WIDTH * 2 + 52);
+  if (night) {
+    ctx.fillStyle = NIGHT.floodlight;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 90, ROAD_HALF_WIDTH + 30, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = NIGHT.gantryLight;
+    ctx.shadowColor = NIGHT.gantryLight;
+    ctx.shadowBlur = 12;
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(0, side * (ROAD_HALF_WIDTH + 18), 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.shadowBlur = 0;
+  }
   ctx.fillStyle = PALETTE.accent;
   ctx.font = `700 17px ${FONT}`;
   ctx.textAlign = 'center';
@@ -219,28 +247,46 @@ function drawGridSlots(ctx, track) {
   }
 }
 
-function drawGrandstand(ctx, track) {
+function drawGrandstand(ctx, track, night = false) {
   const stand = track.decorations.grandstand;
   ctx.fillStyle = 'rgba(0,0,0,0.18)';
   ctx.fillRect(stand.x + 6, stand.y + 8, stand.width, stand.height);
-  const rowColours = ['#4f8ff7', '#e5534b', '#f2c94c', '#2ec4b6', '#e8eef7'];
+  const rowColours = night
+    ? ['#2c4a7a', '#7a332e', '#8a7434', '#1d6a61', '#8b95a5']
+    : ['#4f8ff7', '#e5534b', '#f2c94c', '#2ec4b6', '#e8eef7'];
   for (let row = 0; row < 5; row += 1) {
     ctx.fillStyle = rowColours[row];
     ctx.fillRect(stand.x, stand.y + row * 11, stand.width, 8);
   }
-  ctx.fillStyle = '#232833';
+  ctx.fillStyle = night ? NIGHT.gantryBeam : '#232833';
   ctx.fillRect(stand.x - 6, stand.y - 10, stand.width + 12, 10);
+  if (night) {
+    // Floodlights wash the stand and the grass in front of it.
+    ctx.fillStyle = NIGHT.floodlight;
+    ctx.beginPath();
+    ctx.ellipse(stand.x + stand.width / 2, stand.y + 30, stand.width * 0.75, 70, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = NIGHT.gantryLight;
+    ctx.shadowColor = NIGHT.gantryLight;
+    ctx.shadowBlur = 14;
+    for (const fx of [0.08, 0.5, 0.92]) {
+      ctx.beginPath();
+      ctx.arc(stand.x + stand.width * fx, stand.y - 5, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.shadowBlur = 0;
+  }
 }
 
-function drawTrees(ctx, track) {
+function drawTrees(ctx, track, P = PALETTE) {
   for (const tree of track.decorations.trees) {
     ctx.fillStyle = 'rgba(0,0,0,0.20)';
     ctx.beginPath();
     ctx.ellipse(tree.x + 5, tree.y + 6, tree.radius, tree.radius * 0.8, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = PALETTE.trunk;
+    ctx.fillStyle = P.trunk;
     ctx.fillRect(tree.x - 2, tree.y - 2, 4, 5);
-    ctx.fillStyle = tree.shade > 0.5 ? PALETTE.treeLight : PALETTE.treeDark;
+    ctx.fillStyle = tree.shade > 0.5 ? P.treeLight : P.treeDark;
     ctx.beginPath();
     ctx.arc(tree.x, tree.y, tree.radius, 0, Math.PI * 2);
     ctx.fill();
@@ -251,7 +297,7 @@ function drawTrees(ctx, track) {
   }
 }
 
-function drawBarriers(ctx, track) {
+function drawBarriers(ctx, track, P = PALETTE) {
   for (const barrier of track.barriers) {
     ctx.fillStyle = 'rgba(0,0,0,0.22)';
     ctx.beginPath();
@@ -261,7 +307,7 @@ function drawBarriers(ctx, track) {
     ctx.beginPath();
     ctx.arc(barrier.x, barrier.y, barrier.radius, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = PALETTE.rumbleWhite;
+    ctx.strokeStyle = P.rumbleWhite;
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(barrier.x, barrier.y, barrier.radius - 3, 0, Math.PI * 2);
@@ -269,7 +315,7 @@ function drawBarriers(ctx, track) {
   }
 }
 
-function drawCones(ctx, track) {
+function drawCones(ctx, track, P = PALETTE) {
   // Cones mark the inside of the left-hand kink.
   const kink = sampleAtDistance(track, track.length * 0.815);
   for (let index = 0; index < 4; index += 1) {
@@ -283,13 +329,13 @@ function drawCones(ctx, track) {
     ctx.lineTo(x - 6, y + 6);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = PALETTE.rumbleWhite;
+    ctx.fillStyle = P.rumbleWhite;
     ctx.fillRect(x - 3, y + 1, 6, 2);
   }
   void kink;
 }
 
-function drawCarShape(ctx, car, scale = 1) {
+function drawCarShape(ctx, car, scale = 1, night = false) {
   const length = CAR_BODY.length * scale;
   const width = CAR_BODY.width * scale;
   ctx.save();
@@ -380,8 +426,21 @@ function drawCarShape(ctx, car, scale = 1) {
     ctx.fillRect(-length * 0.56, -wingSpan / 2, length * 0.09, wingSpan);
     ctx.fillRect(-length * 0.50, -width * 0.06, length * 0.10, width * 0.12);
   }
-  // Brake lights.
-  if (car.braking) {
+  // Brake lights; at night the tail lights glow even off the brakes and
+  // the headlamps burn at the nose.
+  if (night) {
+    ctx.fillStyle = NIGHT.taillight;
+    ctx.shadowColor = NIGHT.taillight;
+    ctx.shadowBlur = (car.braking ? 16 : 7) * scale;
+    ctx.fillRect(-length * 0.52, -width * 0.38, 3 * scale, width * 0.2);
+    ctx.fillRect(-length * 0.52, width * 0.18, 3 * scale, width * 0.2);
+    ctx.fillStyle = '#fff3c4';
+    ctx.shadowColor = '#fff3c4';
+    ctx.shadowBlur = 10 * scale;
+    ctx.fillRect(length * 0.47, -width * 0.36, 3 * scale, width * 0.16);
+    ctx.fillRect(length * 0.47, width * 0.20, 3 * scale, width * 0.16);
+    ctx.shadowBlur = 0;
+  } else if (car.braking) {
     ctx.fillStyle = '#ff3b30';
     ctx.shadowColor = '#ff3b30';
     ctx.shadowBlur = 8 * scale;
@@ -389,6 +448,26 @@ function drawCarShape(ctx, car, scale = 1) {
     ctx.fillRect(-length * 0.52, width * 0.18, 3 * scale, width * 0.2);
     ctx.shadowBlur = 0;
   }
+  ctx.restore();
+}
+
+// One car's headlight cone: a soft wedge of light thrown down the road.
+function drawHeadlightCone(ctx, car) {
+  const length = NIGHT.headlightLength;
+  const spread = NIGHT.headlightSpread;
+  ctx.save();
+  ctx.translate(car.x, car.y);
+  ctx.rotate(car.angle);
+  const gradient = ctx.createLinearGradient(0, 0, length, 0);
+  gradient.addColorStop(0, NIGHT.headlightCore);
+  gradient.addColorStop(1, NIGHT.headlightEdge);
+  ctx.fillStyle = gradient;
+  ctx.beginPath();
+  ctx.moveTo(CAR_BODY.length * 0.4, 0);
+  ctx.lineTo(length, -Math.tan(spread) * length);
+  ctx.lineTo(length, Math.tan(spread) * length);
+  ctx.closePath();
+  ctx.fill();
   ctx.restore();
 }
 
@@ -404,9 +483,11 @@ export function createRenderer(canvas) {
   let staticCanvas = null;
   let shake = 0;
   let elapsed = 0;
+  let nightMode = false;
 
-  function prepareTrack(track) {
-    staticCanvas = buildStaticTrack(track);
+  function prepareTrack(track, night = false) {
+    nightMode = night;
+    staticCanvas = buildStaticTrack(track, night);
     skidCtx.clearRect(0, 0, WORLD.width, WORLD.height);
     particles.length = 0;
     previousRear.clear();
@@ -521,7 +602,7 @@ export function createRenderer(canvas) {
   }
 
   function drawWorld(race, showLabels) {
-    ctx.fillStyle = PALETTE.grassEdge;
+    ctx.fillStyle = nightMode ? NIGHT.grassEdge : PALETTE.grassEdge;
     ctx.fillRect(0, 0, VIEW.width, VIEW.height);
     ctx.save();
     const shakeX = shake > 0 ? (Math.random() - 0.5) * shake : 0;
@@ -552,10 +633,16 @@ export function createRenderer(canvas) {
         ctx.stroke();
       }
     }
+    if (nightMode) {
+      // Headlight cones add light over the dark road before the cars.
+      ctx.globalCompositeOperation = 'lighter';
+      for (const car of race.cars) drawHeadlightCone(ctx, car);
+      ctx.globalCompositeOperation = 'source-over';
+    }
     for (const car of race.cars) {
       ctx.save();
       ctx.translate(car.x, car.y);
-      drawCarShape(ctx, car, 1);
+      drawCarShape(ctx, car, 1, nightMode);
       ctx.restore();
     }
     drawParticles('spark');
@@ -917,7 +1004,7 @@ export function createRenderer(canvas) {
     ctx.font = `700 19px ${FONT}`;
     ctx.fillStyle = PALETTE.accent;
     const chosenTrack = TRACK_DEFS[menu.selectedTrack] || TRACK_DEFS[0];
-    ctx.fillText(`${chosenTrack.name} · 3 laps · 6 racers · ${chosenTrack.tagline}`, VIEW.width / 2, 108);
+    ctx.fillText(`${chosenTrack.name} · 3 laps · 6 racers · ${chosenTrack.tagline}${menu.night ? ' · Night GP' : ''}`, VIEW.width / 2, 108);
     ctx.shadowBlur = 0;
     if (menu.bestLap > 0) {
       ctx.textAlign = 'right';
@@ -945,6 +1032,24 @@ export function createRenderer(canvas) {
       ctx.fillText(def.name.toUpperCase(), rect.x + rect.w / 2, rect.y + rect.h / 2 + 1);
       ctx.textBaseline = 'top';
     });
+    // Day or Night GP: same race, headlights after dark.
+    ['DAY GP', 'NIGHT GP'].forEach((label, index) => {
+      const rect = layout.modes[index];
+      const selected = (index === 1) === Boolean(menu.night);
+      panel(rect.x, rect.y, rect.w, rect.h);
+      if (selected) {
+        ctx.strokeStyle = PALETTE.accent;
+        ctx.lineWidth = 3;
+        roundedRect(ctx, rect.x, rect.y, rect.w, rect.h, 10);
+        ctx.stroke();
+      }
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = selected ? PALETTE.accent : PALETTE.text;
+      ctx.font = `900 15px ${FONT}`;
+      ctx.fillText(label, rect.x + rect.w / 2, rect.y + rect.h / 2 + 1);
+      ctx.textBaseline = 'top';
+    });
     CAR_MODELS.forEach((model, index) => {
       const rect = layout.cards[index];
       const selected = index === menu.selectedModel;
@@ -966,7 +1071,7 @@ export function createRenderer(canvas) {
       };
       ctx.save();
       ctx.translate(rect.x + rect.w / 2, rect.y + 52);
-      drawCarShape(ctx, preview, 2.1);
+      drawCarShape(ctx, preview, 2.1, Boolean(menu.night));
       ctx.restore();
       ctx.textAlign = 'center';
       ctx.fillStyle = PALETTE.text;
@@ -998,7 +1103,7 @@ export function createRenderer(canvas) {
     ctx.fillStyle = 'rgba(238,241,245,0.9)';
     ctx.shadowColor = 'rgba(0,0,0,0.6)';
     ctx.shadowBlur = 3;
-    ctx.fillText('Pick a circuit and a car, then START RACE — or press 1 / 2 / 3, ← / → and Enter', VIEW.width / 2, 686);
+    ctx.fillText('Pick a circuit, day or night, and a car — or press 1 / 2 / 3, ← / →, N and Enter', VIEW.width / 2, 686);
     ctx.fillText('WASD / Arrows drive · Space drift · Mouse hold steers · R reset', VIEW.width / 2, 706);
     ctx.shadowBlur = 0;
   }
