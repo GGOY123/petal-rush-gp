@@ -1,7 +1,9 @@
-// Sunpetal Circuit: one closed loop built from a Catmull-Rom spline through
-// hand-placed control points. The shape is the game's signature: a long
-// start straight, a fast right sweeper, a tight hairpin that punishes late
-// braking, an S-bend, and a left-side kink back to the line.
+// Two closed loops built from Catmull-Rom splines through hand-placed
+// control points. Sunpetal Circuit is the signature shape: a long start
+// straight, a fast right sweeper, a tight hairpin that punishes late
+// braking, an S-bend, and a left-side kink back to the line. Ember Loop
+// trades the hairpin for a fast climb, a top chicane, and a long downhill
+// run into a tight final left, so the two circuits reward different cars.
 
 import { ROAD_HALF_WIDTH, WORLD } from './config.js';
 
@@ -21,6 +23,47 @@ export const CONTROL_POINTS = [
   [460, 620],
   [380, 950],
   [470, 1240],
+];
+
+const EMBER_POINTS = [
+  [700, 1500],
+  [1400, 1520],
+  [2000, 1460],
+  [2280, 1180],
+  [2150, 900],
+  [2280, 620],
+  [2050, 420],
+  [1700, 380],
+  [1450, 520],
+  [1200, 400],
+  [900, 420],
+  [640, 560],
+  [520, 860],
+  [560, 1180],
+];
+
+/** The circuits on offer, in menu order. */
+export const TRACK_DEFS = [
+  {
+    id: 'sunpetal',
+    name: 'Sunpetal Circuit',
+    gantryText: 'SUNPETAL',
+    tagline: 'one hairpin, one S-bend',
+    points: CONTROL_POINTS,
+    decorSeed: 20261203,
+    lake: { x: 1250, y: 1080, radiusX: 205, radiusY: 112 },
+    grandstand: { x: 940, y: 1630, width: 330, height: 58 },
+  },
+  {
+    id: 'ember',
+    name: 'Ember Loop',
+    gantryText: 'EMBER',
+    tagline: 'fast climb, top chicane',
+    points: EMBER_POINTS,
+    decorSeed: 20261204,
+    lake: { x: 1500, y: 950, radiusX: 170, radiusY: 95 },
+    grandstand: { x: 1180, y: 1620, width: 330, height: 58 },
+  },
 ];
 
 const SAMPLES_PER_SEGMENT = 90;
@@ -46,8 +89,7 @@ function catmullRom(p0, p1, p2, p3, t) {
   ];
 }
 
-function buildSamples() {
-  const points = CONTROL_POINTS;
+function buildSamples(points) {
   const count = points.length;
   const raw = [];
   for (let segment = 0; segment < count; segment += 1) {
@@ -124,8 +166,8 @@ function buildBarriers(samples) {
   return barriers;
 }
 
-function buildDecorations(samples) {
-  const random = seededRandom(20261203);
+function buildDecorations(samples, def) {
+  const random = seededRandom(def.decorSeed);
   const trees = [];
   let guard = 0;
   while (trees.length < 110 && guard < 4000) {
@@ -142,26 +184,30 @@ function buildDecorations(samples) {
       }
     }
     if (!clear) continue;
-    const lakeDx = (x - 1250) / 240;
-    const lakeDy = (y - 1080) / 150;
+    const lakeDx = (x - def.lake.x) / (def.lake.radiusX + 35);
+    const lakeDy = (y - def.lake.y) / (def.lake.radiusY + 38);
     if (lakeDx * lakeDx + lakeDy * lakeDy < 1) continue;
     trees.push({ x, y, radius: 14 + random() * 16, shade: random() });
   }
   return {
     trees,
-    lake: { x: 1250, y: 1080, radiusX: 205, radiusY: 112 },
-    grandstand: { x: 940, y: 1630, width: 330, height: 58 },
+    lake: def.lake,
+    grandstand: def.grandstand,
   };
 }
 
-export function createTrack() {
-  const { samples, length } = buildSamples();
+export function createTrack(defIndex = 0) {
+  const def = TRACK_DEFS[defIndex] || TRACK_DEFS[0];
+  const { samples, length } = buildSamples(def.points);
   return {
+    id: def.id,
+    name: def.name,
+    gantryText: def.gantryText,
     samples,
     length,
     barriers: buildBarriers(samples),
-    decorations: buildDecorations(samples),
-    controlPoints: CONTROL_POINTS,
+    decorations: buildDecorations(samples, def),
+    controlPoints: def.points,
   };
 }
 

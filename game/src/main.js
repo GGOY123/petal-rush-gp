@@ -24,7 +24,8 @@ function fitCanvasToWindow() {
 window.addEventListener('resize', fitCanvasToWindow);
 fitCanvasToWindow();
 
-const track = createTrack();
+let selectedTrack = 0;
+let track = createTrack(selectedTrack);
 const renderer = createRenderer(canvas);
 renderer.prepareTrack(track);
 const input = createInput(canvas);
@@ -38,20 +39,20 @@ let paused = false;
 let resultsTimer = 0;
 let showResults = false;
 let lastThudAt = 0;
-let bestLap = loadBestLap();
+let bestLap = loadBestLap(track.id);
 
-function loadBestLap() {
+function loadBestLap(trackId) {
   try {
-    const stored = Number(window.localStorage.getItem('petal-rush.best-lap'));
+    const stored = Number(window.localStorage.getItem(`petal-rush.best-lap.${trackId}`));
     return Number.isFinite(stored) && stored > 0 ? stored : 0;
   } catch {
     return 0;
   }
 }
 
-function saveBestLap(value) {
+function saveBestLap(trackId, value) {
   try {
-    window.localStorage.setItem('petal-rush.best-lap', String(value));
+    window.localStorage.setItem(`petal-rush.best-lap.${trackId}`, String(value));
   } catch {
     // Storage is a nicety; the race never depends on it.
   }
@@ -70,7 +71,7 @@ function startRace() {
   resultsTimer = 0;
   showResults = false;
   input.clearPressed();
-  announce('Race starting. Three laps of Sunpetal Circuit.');
+  announce(`Race starting. Three laps of ${track.name}.`);
 }
 
 function goToMenu() {
@@ -88,6 +89,17 @@ function selectModel(index) {
   audio.click();
 }
 
+function selectTrack(index) {
+  if (index === selectedTrack) return;
+  selectedTrack = index;
+  track = createTrack(selectedTrack);
+  menuRace = createRace(track, selectedModel, 7);
+  renderer.prepareTrack(track);
+  bestLap = loadBestLap(track.id);
+  audio.click();
+  announce(`${track.name} selected.`);
+}
+
 function pointInRect(point, rect) {
   return point.x >= rect.x && point.x <= rect.x + rect.w && point.y >= rect.y && point.y <= rect.y + rect.h;
 }
@@ -99,6 +111,9 @@ function handleClicks() {
   for (const click of clicks) {
     if (screen === 'menu') {
       const layout = menuLayout();
+      layout.tracks.forEach((rect, index) => {
+        if (pointInRect(click, rect)) selectTrack(index);
+      });
       layout.cards.forEach((rect, index) => {
         if (pointInRect(click, rect)) selectModel(index);
       });
@@ -120,6 +135,8 @@ function handleKeys() {
     if (input.wasPressed('Digit1')) selectModel(0);
     if (input.wasPressed('Digit2')) selectModel(1);
     if (input.wasPressed('Digit3')) selectModel(2);
+    if (input.wasPressed('ArrowLeft')) selectTrack(0);
+    if (input.wasPressed('ArrowRight')) selectTrack(1);
     if (input.wasPressed('Enter') || input.wasPressed('Space')) {
       audio.resume();
       startRace();
@@ -152,7 +169,7 @@ function drainRaceEvents(now) {
       announce(`Finished in position ${race.player.position}.`);
       if (race.player.bestLapTime > 0 && (bestLap === 0 || race.player.bestLapTime < bestLap)) {
         bestLap = race.player.bestLapTime;
-        saveBestLap(bestLap);
+        saveBestLap(track.id, bestLap);
       }
     } else if (event === 'contact' && race.player.scrapeTimer > 0 && now - lastThudAt > 0.25) {
       lastThudAt = now;
@@ -190,6 +207,7 @@ function draw() {
     renderer.drawMenu({
       race: menuRace,
       selectedModel,
+      selectedTrack,
       pointer: input.pointer,
       bestLap,
     });
@@ -201,8 +219,11 @@ function draw() {
 // Staged screenshot mode: build one real race moment and hold it still.
 const shotName = new URLSearchParams(window.location.search).get('shot');
 if (shotName) {
+  // The battle frame runs on Ember Loop so both circuits appear in shots.
+  const shotTrack = shotName === 'battle' ? createTrack(1) : track;
+  renderer.prepareTrack(shotTrack);
   let effectSteps = 0;
-  const staged = stageShot(shotName, track, (stagedRace, dt) => {
+  const staged = stageShot(shotName, shotTrack, (stagedRace, dt) => {
     // Effects at half rate: skid marks stay continuous, staging stays fast.
     effectSteps += 1;
     if (effectSteps % 2 === 0) renderer.stepEffects(stagedRace, dt * 2);

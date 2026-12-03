@@ -8,7 +8,7 @@ import {
   ROAD_HALF_WIDTH, VIEW, WORLD,
 } from './config.js';
 import { formatRaceTime, getResults } from './race.js';
-import { sampleAtDistance, seededRandom } from './track.js';
+import { sampleAtDistance, seededRandom, TRACK_DEFS } from './track.js';
 
 export function menuLayout() {
   const cardWidth = 262;
@@ -16,7 +16,16 @@ export function menuLayout() {
   const gap = 22;
   const totalWidth = cardWidth * 3 + gap * 2;
   const startX = (VIEW.width - totalWidth) / 2;
+  const trackWidth = 400;
+  const trackGap = 20;
+  const trackStartX = (VIEW.width - (trackWidth * 2 + trackGap)) / 2;
   return {
+    tracks: [0, 1].map((index) => ({
+      x: trackStartX + index * (trackWidth + trackGap),
+      y: 352,
+      w: trackWidth,
+      h: 44,
+    })),
     cards: [0, 1, 2].map((index) => ({
       x: startX + index * (cardWidth + gap),
       y: 408,
@@ -185,7 +194,7 @@ function drawStartLine(ctx, track) {
   ctx.textBaseline = 'middle';
   ctx.save();
   ctx.rotate(Math.PI / 2);
-  ctx.fillText('SUNPETAL', 0, 1);
+  ctx.fillText(track.gantryText, 0, 1);
   ctx.restore();
   ctx.restore();
 }
@@ -635,7 +644,7 @@ export function createRenderer(canvas) {
     ctx.font = `700 11px ${FONT}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    ctx.fillText('SUNPETAL CIRCUIT', box.x + 10, box.y + 7);
+    ctx.fillText(race.track.name.toUpperCase(), box.x + 10, box.y + 7);
     const scale = Math.min((box.w - 20) / WORLD.width, (box.h - 34) / WORLD.height);
     const originX = box.x + (box.w - WORLD.width * scale) / 2;
     const originY = box.y + 24 + (box.h - 34 - WORLD.height * scale) / 2;
@@ -907,7 +916,8 @@ export function createRenderer(canvas) {
     ctx.fillText('PETAL RUSH GP', VIEW.width / 2, 66);
     ctx.font = `700 19px ${FONT}`;
     ctx.fillStyle = PALETTE.accent;
-    ctx.fillText('Sunpetal Circuit · 3 laps · 6 racers · one hairpin', VIEW.width / 2, 108);
+    const chosenTrack = TRACK_DEFS[menu.selectedTrack] || TRACK_DEFS[0];
+    ctx.fillText(`${chosenTrack.name} · 3 laps · 6 racers · ${chosenTrack.tagline}`, VIEW.width / 2, 108);
     ctx.shadowBlur = 0;
     if (menu.bestLap > 0) {
       ctx.textAlign = 'right';
@@ -917,6 +927,24 @@ export function createRenderer(canvas) {
     }
 
     const layout = menuLayout();
+    // Circuit picker: two loops, different shapes, different winners.
+    TRACK_DEFS.forEach((def, index) => {
+      const rect = layout.tracks[index];
+      const selected = index === menu.selectedTrack;
+      panel(rect.x, rect.y, rect.w, rect.h);
+      if (selected) {
+        ctx.strokeStyle = PALETTE.accent;
+        ctx.lineWidth = 3;
+        roundedRect(ctx, rect.x, rect.y, rect.w, rect.h, 10);
+        ctx.stroke();
+      }
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = selected ? PALETTE.accent : PALETTE.text;
+      ctx.font = `900 17px ${FONT}`;
+      ctx.fillText(def.name.toUpperCase(), rect.x + rect.w / 2, rect.y + rect.h / 2 + 1);
+      ctx.textBaseline = 'top';
+    });
     CAR_MODELS.forEach((model, index) => {
       const rect = layout.cards[index];
       const selected = index === menu.selectedModel;
@@ -970,7 +998,7 @@ export function createRenderer(canvas) {
     ctx.fillStyle = 'rgba(238,241,245,0.9)';
     ctx.shadowColor = 'rgba(0,0,0,0.6)';
     ctx.shadowBlur = 3;
-    ctx.fillText('Click a car, then START RACE — or press 1 / 2 / 3 and Enter', VIEW.width / 2, 686);
+    ctx.fillText('Pick a circuit and a car, then START RACE — or press 1 / 2 / 3, ← / → and Enter', VIEW.width / 2, 686);
     ctx.fillText('WASD / Arrows drive · Space drift · Mouse hold steers · R reset', VIEW.width / 2, 706);
     ctx.shadowBlur = 0;
   }

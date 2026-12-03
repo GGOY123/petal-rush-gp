@@ -37,7 +37,7 @@ function driftScore(race, hairpin) {
 
 function battleScore(race) {
   const player = race.player;
-  if (race.raceTime < 26) return -1;
+  if (race.raceTime < 30) return -1;
   let closeRivals = 0;
   let sideBySide = 0;
   for (const car of race.cars) {
@@ -54,7 +54,7 @@ function battleScore(race) {
   return closeRivals * 1.6
     + sideBySide * 2.3
     + player.slipstream * 1.5
-    + (player.lap === 3 ? 0.8 : 0)
+    + (player.lap === 3 ? 1.4 : 0)
     + Math.abs(player.forwardSpeed) / 650
     + (onStartStraight ? 0 : 0.5);
 }
